@@ -32,8 +32,10 @@ module Rack
       end
 
       def count(unprefixed_key, period)
-        key, expires_in = key_and_expiry(unprefixed_key, period)
-        do_count(key, expires_in)
+        @last_epoch_time = Time.now.to_i
+        # Add 1 to expires_in to avoid timing error: https://github.com/rack/rack-attack/pull/85
+        expires_in = (period - (@last_epoch_time % period) + 1).to_i
+        do_count("#{prefix}:#{(@last_epoch_time / period).to_i}:#{unprefixed_key}", expires_in)
       end
 
       def read(unprefixed_key)

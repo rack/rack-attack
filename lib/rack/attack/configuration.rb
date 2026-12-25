@@ -61,14 +61,20 @@ module Rack
       end
 
       def blocklist_ip(ip_address)
+        ip_addr = IPAddr.new(ip_address)
+        exact_ip = exact_ip_string(ip_address)
+
         @anonymous_blocklists << Blocklist.new do |request|
-          request.ip && !request.ip.empty? && IPAddr.new(ip_address).include?(IPAddr.new(request.ip))
+          ip_matched?(ip_addr, exact_ip, request)
         end
       end
 
       def safelist_ip(ip_address)
+        ip_addr = IPAddr.new(ip_address)
+        exact_ip = exact_ip_string(ip_address)
+
         @anonymous_safelists << Safelist.new do |request|
-          request.ip && !request.ip.empty? && IPAddr.new(ip_address).include?(IPAddr.new(request.ip))
+          ip_matched?(ip_addr, exact_ip, request)
         end
       end
 
@@ -81,19 +87,31 @@ module Rack
       end
 
       def safelisted?(request)
-        @anonymous_safelists.any? { |safelist| safelist.matched_by?(request) } ||
-          @safelists.any? { |_name, safelist| safelist.matched_by?(request) }
+        return true if @anonymous_safelists.any? { |safelist| safelist.matched_by?(request) }
+
+        @safelists.each_value do |safelist|
+          return true if safelist.matched_by?(request)
+        end
+
+        false
       end
 
       def blocklisted?(request)
-        @anonymous_blocklists.any? { |blocklist| blocklist.matched_by?(request) } ||
-          @blocklists.any? { |_name, blocklist| blocklist.matched_by?(request) }
+        return true if @anonymous_blocklists.any? { |blocklist| blocklist.matched_by?(request) }
+
+        @blocklists.each_value do |blocklist|
+          return true if blocklist.matched_by?(request)
+        end
+
+        false
       end
 
       def throttled?(request)
-        @throttles.any? do |_name, throttle|
-          throttle.matched_by?(request)
+        @throttles.each_value do |throttle|
+          return true if throttle.matched_by?(request)
         end
+
+        false
       end
 
       def tracked?(request)
@@ -107,6 +125,27 @@ module Rack
       end
 
       private
+
+      def exact_ip_string(ip_address)
+        if ip_address.is_a?(String) && !ip_address.include?("/")
+          ip_address.dup.freeze
+        end
+      end
+
+      def ip_matched?(ip_addr, exact_ip, request)
+        ip = request.ip
+        return false if ip.nil? || ip.empty?
+        return true if exact_ip && ip == exact_ip
+
+        parsed_ip =
+          if request.is_a?(Rack::Attack::Request)
+            request.__rack_attack_parsed_ip(ip)
+          else
+            IPAddr.new(ip)
+          end
+
+        ip_addr.include?(parsed_ip)
+      end
 
       def set_defaults
         @safelists = {}
