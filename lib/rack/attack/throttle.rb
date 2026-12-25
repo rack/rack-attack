@@ -14,7 +14,9 @@ module Rack
           raise ArgumentError, "Must pass #{opt.inspect} option" unless options[opt]
         end
         @limit = options[:limit]
-        @period = options[:period].respond_to?(:call) ? options[:period] : options[:period].to_i
+        @limit_callable = @limit.respond_to?(:call)
+        @period_callable = options[:period].respond_to?(:call)
+        @period = @period_callable ? options[:period] : options[:period].to_i
         @type   = options.fetch(:type, :throttle)
       end
 
@@ -40,12 +42,12 @@ module Rack
 
         annotate_request_with_throttle_data(request, data)
 
-        (count > current_limit).tap do |throttled|
-          if throttled
-            annotate_request_with_matched_data(request, data)
-            Rack::Attack.instrument(request)
-          end
+        throttled = count > current_limit
+        if throttled
+          annotate_request_with_matched_data(request, data)
+          Rack::Attack.instrument(request)
         end
+        throttled
       end
 
       private
@@ -59,11 +61,11 @@ module Rack
       end
 
       def period_for(request)
-        period.respond_to?(:call) ? period.call(request) : period
+        @period_callable ? period.call(request) : period
       end
 
       def limit_for(request)
-        limit.respond_to?(:call) ? limit.call(request) : limit
+        @limit_callable ? limit.call(request) : limit
       end
 
       def annotate_request_with_throttle_data(request, data)
