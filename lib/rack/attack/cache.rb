@@ -49,11 +49,15 @@ module Rack
       end
 
       def reset_count(unprefixed_key, period)
+        raise Rack::Attack::MissingStoreError if store.nil?
+
         key, _ = key_and_expiry(unprefixed_key, period)
         store.delete(key)
       end
 
       def delete(unprefixed_key)
+        raise Rack::Attack::MissingStoreError if store.nil?
+
         store.delete("#{prefix}:#{unprefixed_key}")
       end
 
