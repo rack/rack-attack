@@ -20,6 +20,14 @@ describe "Cache store config when using fail2ban" do
     end
   end
 
+  unless defined?(Rails)
+    it "gives semantic error on reset if no store was configured" do
+      assert_raises(Rack::Attack::MissingStoreError) do
+        Rack::Attack::Fail2Ban.reset("1.2.3.4", findtime: 30)
+      end
+    end
+  end
+
   it "display warning if store is missing methods" do
     warning = "[rack-attack] Configured store Object doesn't respond to #read, #write, #delete, #increment\n"
     assert_output("", warning) do
