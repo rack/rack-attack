@@ -6,7 +6,7 @@ module Rack
       attr_reader :filter
 
       def initialize(name, options = {}, &block)
-        options[:type] = :track
+        options = options.merge(type: :track)
 
         @filter =
           if options[:limit] && options[:period]

@@ -50,4 +50,21 @@ describe 'Rack::Attack.track' do
       _(track.filter.class).must_equal Rack::Attack::Throttle
     end
   end
+
+  describe "with an options hash shared with a throttle" do
+    it "should not mutate the options hash" do
+      options = { limit: 10, period: 10 }
+      Rack::Attack.track("homepage", options) { |req| req.path == "/" }
+      throttle = Rack::Attack.throttle("homepage", options) { |req| req.path == "/" }
+
+      _(options).must_equal(limit: 10, period: 10)
+      _(throttle.type).must_equal :throttle
+    end
+
+    it "should accept a frozen options hash" do
+      track = Rack::Attack.track("homepage", { limit: 10, period: 10 }.freeze) { |req| req.path == "/" }
+
+      _(track.filter.type).must_equal :track
+    end
+  end
 end
